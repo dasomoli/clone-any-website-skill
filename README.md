@@ -1,84 +1,95 @@
+<p align="center">
+  <img src="./assets/readme/hero.svg" width="100%" alt="Clone Any Website turns observation of a public webpage into a specification, clean implementation, and verified result">
+</p>
+
 # Clone Any Website Skill
 
-A Codex skill for rebuilding public websites as clean, maintainable projects
-with disciplined visual and interaction QA.
+A Codex skill for rebuilding public websites as clean, maintainable projects with disciplined visual and interaction QA.
 
-It covers:
-
-- stack triage for DOM, Three.js, Pixi.js, and Canvas2D targets;
-- browser reconnaissance and responsive state capture;
-- interaction-model discovery for scroll, click, hover, pointer, time, and
-  mixed behaviors;
-- specification-driven DOM and scene reconstruction with reusable research
-  templates;
-- local static-asset mirroring;
-- video-first MP4/WebM/HLS reconstruction with frame-aligned visual QA;
-- client-bundle analysis as a behavioral reference;
-- clean-room implementation;
-- screenshot, interaction, network, build, and deployment validation.
-
-The skill is based on practical lessons from video-led product pages,
-interactive WebGL scenes, skinned characters, physics toys, sprite-atlas games,
-and animated screen toys.
+It treats a page as a behavior system—not a screenshot. The workflow observes the real experience, records an implementation contract, rebuilds it with original source code, and verifies the result at fixed viewports and interaction states.
 
 ## Install
 
-Clone the repository and link the skill into your Codex skills directory:
-
 ```bash
-git clone https://github.com/promptwhisper/clone-any-website-skill.git
+git clone git@github.com:promptwhisper/clone-any-website-skill.git
 mkdir -p ~/.codex/skills
-ln -s "$PWD/clone-any-website-skill/clone-any-website" ~/.codex/skills/clone-any-website
+ln -s "$PWD/clone-any-website-skill/clone-any-website" \
+  ~/.codex/skills/clone-any-website
 ```
 
-Restart Codex after installation.
-
-## Use
-
-Invoke it explicitly:
+Restart Codex, then give it a public URL:
 
 ```text
-Use $clone-any-website to rebuild https://example.com in a clean local project.
+Use $clone-any-website to rebuild https://example.com as a clean local
+project. Preserve responsive behavior and verify the final result.
 ```
 
-It also triggers on requests such as:
+## The reconstruction loop
 
-- "复刻这个公开网站"
-- "Clone this interactive Three.js page"
-- "Rebuild this HLS video landing page frame by frame"
-- "Port this Pixi screen toy to TypeScript"
-- "Rebuild this page with pixel-accurate responsive behavior"
+| Stage | What happens | Evidence produced |
+| --- | --- | --- |
+| **Observe** | Inspect stack, routes, responsive states, assets, timing, and interaction triggers | Screenshots, state captures, asset inventory |
+| **Specify** | Convert findings into explicit page, component, behavior, and validation contracts | Research templates under `assets/research-templates/` |
+| **Rebuild** | Implement the experience as maintainable DOM, Three.js, Pixi.js, Canvas2D, or video-led source | Clean project code and locally mirrored assets |
+| **Verify** | Compare screenshots and motion at matching states, viewports, and media times | Difference metrics, heatmaps, network/build checks |
 
-## Scope
+## What it handles
 
-Use this workflow for public targets. Do not bypass authentication, payment,
-access controls, or technical restrictions. Reimplement application logic as
-clean source code instead of redistributing the original compiled application.
+- conventional DOM pages and responsive product sites;
+- Three.js and React Three Fiber experiences;
+- Pixi.js and Canvas2D screen toys;
+- scroll, click, hover, pointer, time, and mixed interaction models;
+- MP4, WebM, and HLS experiences where video is the primary visual system;
+- skinned characters, sprite atlases, physics interactions, and animated scenes;
+- client-bundle inspection as behavioral reference when observation alone is insufficient.
 
-## Structure
+The detailed guidance is loaded by stack, so a DOM landing page does not pay the context cost of a WebGL reconstruction playbook.
+
+## Verification is part of the deliverable
+
+The workflow checks more than whether the project builds:
+
+- target screenshots at named viewport sizes;
+- interaction states before, during, and after input;
+- frame-aligned video comparisons for known media times;
+- missing or unexpectedly remote assets;
+- console and network failures;
+- responsive layout and touch behavior;
+- production build and deployment readiness.
+
+`scripts/compare-screenshots.py` provides repeatable image-difference metrics and can write a heatmap for fixed visual states.
+
+## Responsible scope
+
+Use this workflow only for public targets. Do not bypass authentication, payment, access controls, rate limits, or technical restrictions.
+
+Reimplement behavior as clean source. Do not redistribute a site's compiled application bundle, private data, proprietary backend, or assets whose license does not allow reuse. Record approximations honestly when exact reconstruction is not lawful or technically possible.
+
+## Repository map
 
 ```text
 clone-any-website/
-  SKILL.md
-  agents/openai.yaml
-  assets/research-templates/
-  references/
-    bundle-analysis.md
-    dom-pages.md
-    pixi-canvas.md
-    qa-and-gotchas.md
-    recon-and-assets.md
-    three-r3f.md
-    video-first.md
-  scripts/
-    compare-screenshots.py
+├── SKILL.md
+├── agents/
+│   └── openai.yaml
+├── assets/research-templates/
+│   ├── ASSET_INVENTORY.md
+│   ├── BEHAVIORS.md
+│   ├── COMPONENT_SPEC.md
+│   ├── PAGE_TOPOLOGY.md
+│   └── VALIDATION_MATRIX.md
+├── references/
+│   ├── bundle-analysis.md
+│   ├── dom-pages.md
+│   ├── pixi-canvas.md
+│   ├── recon-and-assets.md
+│   ├── three-r3f.md
+│   └── video-first.md
+└── scripts/
+    └── compare-screenshots.py
 ```
 
-`SKILL.md` contains the core workflow. Detailed DOM, 3D, 2D, reconnaissance,
-video-first, bundle-analysis, and QA guidance is loaded from `references/` only
-when needed. Research templates become auditable implementation contracts. The
-screenshot comparator reports repeatable pixel-difference metrics and can emit
-a heatmap for fixed states and media times.
+Start with [`SKILL.md`](clone-any-website/SKILL.md). It routes into the relevant reference material only after the target stack and interaction model are known.
 
 ## License
 
