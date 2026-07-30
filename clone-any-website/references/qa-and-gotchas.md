@@ -109,6 +109,12 @@ satisfy this list.
 | Whole frame has wrong color | Tone mapping, exposure, LUT, or color space | Match renderer and pass order first |
 | Background is slightly wrong | Postprocessing shifts source hex | Sample the final screenshot |
 | Terrain is flat or recolored | Authored UV palette atlas ignored | Use atlas with nearest sRGB sampling |
+| Scene looks sparse despite good shaders | Authored transforms were normalized, projected, or omitted | Verify layer counts and exact world transforms |
+| Water, foliage, or particles ignore atmosphere | Custom shaders omit global fog or output-color handling | Apply the observed fog and color conversion to every material family |
+| Remote characters look flatter than the local player | Multiplayer uses a simplified material or rig path | Share geometry, shading, fog, outline, and outfit assembly |
+| Shadows crawl or rotate when the player turns | Moving shadow frame is wrong or unsnapped | Match the focus frame and snap the projection to its texel grid when observed |
+| Frame looks over-stylized | Grain, bloom, grade, or vignette was invented | Treat neutral and absent passes as evidence and match pass order |
+| Edges look softer than the target | Native and post-process antialiasing both run | Identify one observed AA owner before tuning materials |
 | Long spike from a character | Skin weights do not sum to one | Normalize after binding |
 | Character remains in T-pose | Strict Mode cleanup stopped action | Restart inactive action |
 | HUD object is missing | Camera-relative object placed at world origin | Billboard it in the scene |

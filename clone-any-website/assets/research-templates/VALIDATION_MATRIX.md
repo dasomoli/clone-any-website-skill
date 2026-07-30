@@ -34,6 +34,9 @@ contexts and include transport, replicated-store, and visible remote evidence.
 | --- | --- | --- | --- |
 | Console and network | | Pending | |
 | Original-host requests | | Pending | |
+| Renderer, camera, atmosphere, and post chain, if present | | Pending | |
+| Authored scene-layer completeness, if present | | Pending | |
+| Local / NPC / remote render parity, if present | | Pending | |
 | Realtime connection and initial snapshot, if present | | Pending | |
 | Bidirectional state, cleanup, and reconnect, if present | | Pending | |
 | Lint | | Pending | |

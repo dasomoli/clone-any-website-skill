@@ -4,7 +4,7 @@
 
 # Clone Any Website Skill
 
-A Codex skill for rebuilding public websites as clean, maintainable projects with disciplined visual, interaction, and multi-client QA.
+A Codex skill for rebuilding public websites as clean, maintainable projects with disciplined rendering, interaction, and multi-client QA.
 
 It treats a page as a behavior system—not a screenshot. The workflow observes the real experience, records an implementation contract, rebuilds it with original source code, and verifies the result at fixed viewports and interaction states.
 
@@ -29,7 +29,7 @@ project. Preserve responsive behavior and verify the final result.
 | Stage | What happens | Evidence produced |
 | --- | --- | --- |
 | **Observe** | Inspect stack, routes, responsive states, assets, timing, interaction triggers, and shared-state transport | Screenshots, state captures, asset and connection inventory |
-| **Specify** | Convert findings into explicit page, component, behavior, authority, and validation contracts | Research templates under `assets/research-templates/` |
+| **Specify** | Convert findings into explicit page, component, rendering, behavior, authority, and validation contracts | Research templates under `assets/research-templates/` |
 | **Rebuild** | Implement the experience as maintainable DOM, Three.js, Pixi.js, Canvas2D, or video-led source | Clean project code and locally mirrored assets |
 | **Verify** | Compare screenshots and motion at matching states, viewports, and media times | Difference metrics, heatmaps, network/build checks |
 
@@ -37,6 +37,8 @@ project. Preserve responsive behavior and verify the final result.
 
 - conventional DOM pages and responsive product sites;
 - Three.js and React Three Fiber experiences;
+- measured renderer, camera, shadow, fog, material, authored-layer, and
+  postprocessing reconstruction;
 - Pixi.js and Canvas2D screen toys;
 - scroll, click, hover, pointer, time, and mixed interaction models;
 - MP4, WebM, and HLS experiences where video is the primary visual system;
@@ -57,6 +59,8 @@ The workflow checks more than whether the project builds:
 - missing or unexpectedly remote assets;
 - console and network failures;
 - responsive layout and touch behavior;
+- renderer pipeline, scene-layer completeness, and shared local/NPC/remote
+  visual parity for custom-rendered experiences;
 - late join, bidirectional shared state, leave cleanup, reconnect, and room
   isolation through independent clients when multiplayer is present;
 - production build and deployment readiness.
@@ -82,6 +86,7 @@ clone-any-website/
 │   ├── COMPONENT_SPEC.md
 │   ├── PAGE_TOPOLOGY.md
 │   ├── REALTIME_SPEC.md
+│   ├── RENDERING_SPEC.md
 │   └── VALIDATION_MATRIX.md
 ├── references/
 │   ├── bundle-analysis.md

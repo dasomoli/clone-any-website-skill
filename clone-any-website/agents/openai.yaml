@@ -1,4 +1,4 @@
 interface:
   display_name: "Clone Any Website"
-  short_description: "Pixel-accurate web cloning, including realtime multiplayer"
-  default_prompt: "Use $clone-any-website to rebuild this public website with faithful visuals, interactions, media, and multi-client shared state where present."
+  short_description: "Pixel-accurate web, 3D rendering, and multiplayer cloning"
+  default_prompt: "Use $clone-any-website to rebuild this public website with a measured render pipeline, faithful interactions and media, and multi-client shared state where present."

@@ -1,6 +1,6 @@
 ---
 name: clone-any-website
-description: Rebuild public websites as clean, maintainable local projects with disciplined visual, interaction, media, and multi-client fidelity. Use when the user asks to clone, replicate, reproduce, port, or study a public website, including DOM-heavy product and marketing pages, video-led MP4/WebM or HLS experiences, scroll-scrubbed or masked video, Three.js/WebGL/R3F scenes, Pixi.js or Canvas2D toys, multiplayer rooms, shared presence, collaborative surfaces, WebSocket/SSE/WebRTC experiences, and phrases such as "复刻这个网站", "clone this site", "pixel-perfect copy", "rebuild this page", or "rewrite this screen toy". Covers stack triage, browser reconnaissance, interaction and authority discovery, licensed asset mirroring, deterministic media-state capture, multi-client state reconstruction, specification-driven clean-room implementation, responsive visual QA, and deployment checks.
+description: Rebuild public websites as clean, maintainable local projects with disciplined visual, interaction, media, and multi-client fidelity. Use when the user asks to clone, replicate, reproduce, port, or study a public website, including DOM-heavy product and marketing pages, video-led MP4/WebM or HLS experiences, scroll-scrubbed or masked video, Three.js/WebGL/R3F scenes, Pixi.js or Canvas2D toys, multiplayer rooms, shared presence, collaborative surfaces, WebSocket/SSE/WebRTC experiences, and phrases such as "复刻这个网站", "clone this site", "pixel-perfect copy", "rebuild this page", or "rewrite this screen toy". Covers stack triage, browser reconnaissance, interaction and authority discovery, licensed asset mirroring, measured renderer-pipeline reconstruction, deterministic media-state capture, multi-client state reconstruction, specification-driven clean-room implementation, responsive visual QA, and deployment checks.
 ---
 
 # Clone Any Website
@@ -49,6 +49,9 @@ Before implementation:
   pixel-accurate.
 - Measure the target's own frame-to-frame variance before setting a pixel gate
   for time-, random-, physics-, or GPU-driven scenes.
+- Treat a rendered style as an ordered frame contract: context, resolution,
+  camera, scene layers, materials, atmosphere, shadows, and postprocessing.
+  Fix upstream mismatches before tuning downstream colors or effects.
 - For shared state, distinguish local intent, accepted shared state, and remote
   presentation. Never substitute a fake second participant for a real
   multi-client path.
@@ -129,6 +132,8 @@ that truly do not apply rather than leaving placeholders. Record:
 - client roles, authority, message shapes, room lifecycle, replicated fields,
   and two-client acceptance scenarios in `REALTIME_SPEC.md` when shared state
   exists;
+- renderer, camera, lighting, material, authored-layer, shader, postprocessing,
+  and performance contracts in `RENDERING_SPEC.md` for custom-rendered scenes;
 - asset inventory, source paths, selection variants, and attribution in
   `ASSET_INVENTORY.md`;
 - media topology, crop, clock owner, and fixed comparison times;
@@ -154,8 +159,11 @@ search and bounded slicing for a large minified bundle.
 
 Extract by subsystem:
 
-- renderer, color space, tone mapping, exposure, DPR, shadows;
-- scene units, camera, lights, background or sky;
+- renderer context, color space, tone mapping, exposure, DPR, antialiasing, and
+  ordered postprocessing dependencies;
+- scene units, camera, lights, shadow frame, fog, background, and sky;
+- authored transforms, entity counts, decoration layers, custom geometry
+  attributes, and visible-versus-collision ownership;
 - layout formulas and responsive gates;
 - video sources and variants, player lifecycle, crop/compositing, and mapping
   from time, scroll, pointer, or state to the presented frame;
@@ -181,6 +189,11 @@ stale updates resolve, whether presentation is immediate or interpolated, and
 how disconnect and reconnect affect identity and state. Use
 `assets/research-templates/REALTIME_SPEC.md` as the contract.
 
+For every custom-rendered scene, fill
+`assets/research-templates/RENDERING_SPEC.md`. Record neutral or absent effects
+as deliberately as enabled ones, and define which visual invariants survive
+each device tier.
+
 Write a specification before implementation when a subsystem has independent
 layout, rendering, or behavior. Use
 `assets/research-templates/COMPONENT_SPEC.md` as the starting contract. Split a
@@ -201,6 +214,11 @@ Establish shared foundations first: fonts, color tokens, page geometry, asset
 paths, icon primitives, global scroll behavior, and renderer settings that
 affect multiple subsystems. Verify the baseline still builds before parallel or
 component-level work.
+
+For a custom-rendered target, lock context, DPR, camera, background, scene
+density, global shading, atmosphere, shadows, and pass order before secondary
+VFX. Preserve authored transforms and make built-in and custom materials obey
+the same color, fog, and output contract.
 
 For a multiplayer target, establish the replicated state contract and a local
 authority before polishing remote entities. Implement connection, identity,
@@ -266,6 +284,10 @@ Validate at minimum:
 - frame-aligned captures at fixed media times, scroll, pointer, and playback
   state for every video-led surface;
 - nonblank canvas pixels and stable framing for WebGL scenes;
+- measured renderer, camera, shadow, atmosphere, material, and postprocessing
+  contracts for custom-rendered scenes;
+- authored entity and decoration completeness, plus local/NPC/remote visual
+  parity when those roles share a character family;
 - lint, typecheck, tests, and production build;
 - production base paths when deploying below a subpath.
 
@@ -298,6 +320,8 @@ Leave the target project with:
 - media evidence, fixed capture states, and retained comparison metrics for
   video-led work;
 - reproducible asset acquisition;
+- a completed rendering parity specification and documented device-tier visual
+  invariants for custom-rendered work;
 - a completed realtime specification, local authority run command, safe endpoint
   defaults, and multi-client acceptance evidence when shared state exists;
 - synchronized runtime variants when the loader can choose compressed versus
