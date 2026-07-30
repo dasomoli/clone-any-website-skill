@@ -4,7 +4,7 @@
 
 # Clone Any Website Skill
 
-A Codex skill for rebuilding public websites as clean, maintainable projects with disciplined visual and interaction QA.
+A Codex skill for rebuilding public websites as clean, maintainable projects with disciplined visual, interaction, and multi-client QA.
 
 It treats a page as a behavior system—not a screenshot. The workflow observes the real experience, records an implementation contract, rebuilds it with original source code, and verifies the result at fixed viewports and interaction states.
 
@@ -28,8 +28,8 @@ project. Preserve responsive behavior and verify the final result.
 
 | Stage | What happens | Evidence produced |
 | --- | --- | --- |
-| **Observe** | Inspect stack, routes, responsive states, assets, timing, and interaction triggers | Screenshots, state captures, asset inventory |
-| **Specify** | Convert findings into explicit page, component, behavior, and validation contracts | Research templates under `assets/research-templates/` |
+| **Observe** | Inspect stack, routes, responsive states, assets, timing, interaction triggers, and shared-state transport | Screenshots, state captures, asset and connection inventory |
+| **Specify** | Convert findings into explicit page, component, behavior, authority, and validation contracts | Research templates under `assets/research-templates/` |
 | **Rebuild** | Implement the experience as maintainable DOM, Three.js, Pixi.js, Canvas2D, or video-led source | Clean project code and locally mirrored assets |
 | **Verify** | Compare screenshots and motion at matching states, viewports, and media times | Difference metrics, heatmaps, network/build checks |
 
@@ -40,6 +40,8 @@ project. Preserve responsive behavior and verify the final result.
 - Pixi.js and Canvas2D screen toys;
 - scroll, click, hover, pointer, time, and mixed interaction models;
 - MP4, WebM, and HLS experiences where video is the primary visual system;
+- multiplayer rooms, shared presence, collaborative surfaces, and
+  WebSocket/SSE/WebRTC-backed interactions;
 - skinned characters, sprite atlases, physics interactions, and animated scenes;
 - client-bundle inspection as behavioral reference when observation alone is insufficient.
 
@@ -55,6 +57,8 @@ The workflow checks more than whether the project builds:
 - missing or unexpectedly remote assets;
 - console and network failures;
 - responsive layout and touch behavior;
+- late join, bidirectional shared state, leave cleanup, reconnect, and room
+  isolation through independent clients when multiplayer is present;
 - production build and deployment readiness.
 
 `scripts/compare-screenshots.py` provides repeatable image-difference metrics and can write a heatmap for fixed visual states.
@@ -77,11 +81,13 @@ clone-any-website/
 │   ├── BEHAVIORS.md
 │   ├── COMPONENT_SPEC.md
 │   ├── PAGE_TOPOLOGY.md
+│   ├── REALTIME_SPEC.md
 │   └── VALIDATION_MATRIX.md
 ├── references/
 │   ├── bundle-analysis.md
 │   ├── dom-pages.md
 │   ├── pixi-canvas.md
+│   ├── realtime-multiplayer.md
 │   ├── recon-and-assets.md
 │   ├── three-r3f.md
 │   └── video-first.md

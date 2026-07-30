@@ -16,6 +16,16 @@
 - Keyboard and focus behavior:
 - Reduced-motion behavior:
 - Lower-performance branch:
+- Shared multi-client behavior and authority:
+
+## Multi-Actor Behavior
+
+Delete this section when the target has no shared state. Put protocol and
+lifecycle details in `REALTIME_SPEC.md`.
+
+| Scenario | Initiator | Observer / scope | Before | Accepted shared state | Remote presentation | Cleanup / reset |
+| --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | |
 
 ## States Not Reproduced
 

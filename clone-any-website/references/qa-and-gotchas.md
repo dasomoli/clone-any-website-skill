@@ -7,6 +7,7 @@ feels wrong.
 
 - Comparison loop and required states
 - WebGL, animation, and physics gotchas
+- Realtime and multiplayer checks
 - Browser, network, build, and deployment checks
 - Final report
 
@@ -92,8 +93,11 @@ python scripts/compare-screenshots.py reference.png candidate.png \
 - tablet when it has an intermediate layout;
 - reduced-performance branch;
 - reduced-motion branch when supported;
-- missing-asset or decoder error during development.
-- WebGL unavailable or context lost when the target handles it.
+- missing-asset or decoder error during development;
+- WebGL unavailable or context lost when the target handles it;
+- joining, late joining, remote updates, leaving, and reconnecting when the
+  target has shared multi-client state;
+- room isolation and concurrent updates when the target exposes them.
 
 Mark an unobserved state `N/A` with evidence; do not add behavior merely to
 satisfy this list.
@@ -139,6 +143,28 @@ satisfy this list.
 - Check for horizontal overflow and layout shift after fonts and responsive
   media finish loading.
 
+## Realtime and Multiplayer
+
+Read [Realtime and Multiplayer Websites](realtime-multiplayer.md) before the
+final pass. Use two independent browser contexts and prove distinct live
+connections; two avatars rendered inside one page are not multi-client evidence.
+
+For every observed shared-state path, verify:
+
+- a late joiner receives an initial snapshot or equivalent current state;
+- one accepted update travels from `A` to `B` and another from `B` to `A`;
+- local-only presentation state does not leak across clients;
+- sequence, timestamp, or authority rules prevent stale overwrites;
+- leave, timeout, refresh, and reconnect do not create ghosts or duplicates;
+- every broadcast, subscription, mutation, and cleanup is room-scoped;
+- deterministic participants and scripted room states remain opt-in test
+  fixtures;
+- the built client connects only to the clone's local or authorized service.
+
+Use safe instrumentation to distinguish three failure layers: transport event,
+replicated-store mutation, and visible remote presentation. A screenshot alone
+cannot tell which layer is missing.
+
 ## Network
 
 Require:
@@ -146,6 +172,10 @@ Require:
 - no 404 or opaque decoder failure;
 - correct MIME types for modules, WASM, audio, and models;
 - no runtime request to the original host;
+- no original realtime endpoint, credential, captured participant payload, or
+  analytics identifier in emitted files;
+- successful local WebSocket, SSE, WebRTC signaling, subscription, or polling
+  connection when the target uses it;
 - correct base path under GitHub Pages or another subpath;
 - no credential, token, local path, or development host in emitted files.
 

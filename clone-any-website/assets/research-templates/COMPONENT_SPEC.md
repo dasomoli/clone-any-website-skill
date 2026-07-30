@@ -34,6 +34,16 @@
 | --- | --- | --- | --- | --- | --- |
 | | | | | | |
 
+## Shared State
+
+Delete this section when the subsystem is not replicated across clients.
+
+- Proposer and authority:
+- Replicated fields and presentation-only fields:
+- Initial snapshot or late-join source:
+- Ordering, interpolation, and conflict behavior:
+- Leave, timeout, and reconnect cleanup:
+
 ## Responsive and Performance Branches
 
 - Desktop:
@@ -46,6 +56,7 @@
 
 - Visual:
 - Interaction:
+- Multi-client, when applicable:
 - Network and console:
 - Build or tests:
 
