@@ -14,7 +14,7 @@ SPEC.loader.exec_module(MODULE)
 
 class VarianceTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = tempfile.TemporaryDirectory(dir=Path.cwd())
         self.directory = Path(self.temp.name)
 
     def tearDown(self):

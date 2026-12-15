@@ -75,7 +75,7 @@ Crop arguments use `X Y WIDTH HEIGHT`. For a browser-chrome reference captured
 at a different DPR:
 
 ```bash
-python scripts/compare-screenshots.py reference.png candidate.png \
+"$HOME/.local/share/clone-any-website/venv/bin/python3" -I -B "${CODEX_HOME:-$HOME/.codex}/skills/clone-any-website/scripts/compare-screenshots.py" reference.png candidate.png \
   --reference-crop 0 174 3840 1756 \
   --resize-reference-to-candidate \
   --pixel-threshold 24 --output heatmap.png
@@ -187,7 +187,7 @@ Require:
 
 ## Build
 
-Run the repository's own commands. A typical gate is:
+Use only reviewed project commands within approved scope. A typical gate is:
 
 ```bash
 pnpm lint

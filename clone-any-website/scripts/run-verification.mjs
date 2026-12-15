@@ -1,22 +1,25 @@
 #!/usr/bin/env node
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { access, mkdir, readFile, writeFile, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chrome, minimalEnv } from './safety.mjs';
 import { chromium } from 'playwright';
-import { auditGateFailures, redactText, redactUrl } from './audit-runtime.mjs';
+import { auditGateFailures, redactUrl } from './audit-runtime.mjs';
 import { writeReports, createReport } from './build-report.mjs';
 import { captureStates } from './capture-states.mjs';
 import { compareCapturedStates } from './compare-run.mjs';
 import { ConfigError, loadConfig } from './load-config.mjs';
-import { startCloneRuntime, waitForUrl } from './process-manager.mjs';
+import { waitForUrl } from './process-manager.mjs';
 
 const EXIT = { success: 0, gateFailure: 1, invalid: 2, captureFailure: 3, runtimeFailure: 4 };
 
 function usage() {
-  return `Usage: node clone-any-website/scripts/run-verification.mjs --config <path> [options]
+  return `Usage: node scripts/run-verification.mjs --config <path> [options]
 
 Options:
-  --output <path>         Override output.directory
+  --allow-origin <origin> Approved HTTPS origin, repeat for each allowed site
+  --local-origin <origin> Approved running loopback development server
   --target-only           Capture only the public target baseline
   --clone-only            Capture only the local clone and reuse target files
   --skip-start-command    Assume clone.url is already running
@@ -26,19 +29,21 @@ Options:
 }
 
 export function parseArguments(argv) {
-  const options = { targetOnly: false, cloneOnly: false, skipStartCommand: false, headed: false, updateBaseline: false };
+  const options = { targetOnly: false, cloneOnly: false, approvedOrigins: [], headed: false, updateBaseline: false };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--help') options.help = true;
     else if (argument === '--target-only') options.targetOnly = true;
     else if (argument === '--clone-only') options.cloneOnly = true;
-    else if (argument === '--skip-start-command') options.skipStartCommand = true;
+    else if (argument === '--skip-start-command') { /* always enabled */ }
     else if (argument === '--headed') options.headed = true;
     else if (argument === '--update-baseline') options.updateBaseline = true;
-    else if (argument === '--config' || argument === '--output') {
+    else if (['--config','--allow-origin','--local-origin'].includes(argument)) {
       const value = argv[++index];
       if (!value || value.startsWith('--')) throw new ConfigError(`${argument} requires a value`);
-      options[argument === '--config' ? 'config' : 'output'] = value;
+      if (argument === '--allow-origin') options.approvedOrigins.push(value);
+      else if (argument === '--local-origin') options.localOrigin = value;
+      else options.config = value;
     } else throw new ConfigError(`Unknown option: ${argument}`);
   }
   if (!options.help && !options.config) throw new ConfigError('--config <path> is required');
@@ -70,11 +75,8 @@ async function loadExistingTarget(config) {
 }
 
 function resolvedConfigForDisk(config) {
-  const copy = structuredClone(config);
-  delete copy.paths;
-  copy.target.url = redactUrl(copy.target.url);
-  copy.clone.url = redactUrl(copy.clone.url);
-  copy.states = copy.states.map((state) => ({ ...state, actions: state.actions.map((action) => action.type === 'fill' ? { ...action, value: '[redacted]' } : action) }));
+  const copy = { version: 1, target: {url: redactUrl(config.target.url)}, clone: {url:redactUrl(config.clone.url)},
+    viewports: config.viewports, states: config.states.map(({name,viewport})=>({name,viewport})) };
   return copy;
 }
 
@@ -106,6 +108,7 @@ async function buildAndWriteReport(context) {
 }
 
 export async function run(argv = process.argv.slice(2)) {
+  process.umask(0o077);
   let options;
   try { options = parseArguments(argv); } catch (error) {
     console.error(`ERROR: ${error.message}\n\n${usage()}`);
@@ -114,8 +117,8 @@ export async function run(argv = process.argv.slice(2)) {
   if (options.help) { console.log(usage()); return EXIT.success; }
 
   let config;
-  try { config = await loadConfig(options.config, options.output); } catch (error) {
-    console.error(`ERROR: ${error.message}`);
+  try { config = await loadConfig(options.config, options); } catch (error) {
+    console.error('Invalid or unsafe configuration. Check fields, paths and approved origins.');
     return EXIT.invalid;
   }
   await mkdir(config.paths.output, { recursive: true });
@@ -128,24 +131,31 @@ export async function run(argv = process.argv.slice(2)) {
   const failures = [];
   const skipped = [];
   let browser = null;
-  let runtime = null;
+  let browserHome;
+
   let forcedStatus = null;
   let forcedExit = null;
 
   try {
     if (!options.targetOnly) {
       try {
-        if (options.skipStartCommand) await waitForUrl(config.clone.url, config.clone.startup_timeout_ms);
-        else runtime = await startCloneRuntime(config);
+        await waitForUrl(config.clone.url, config.clone.startup_timeout_ms);
       } catch (error) {
-        failures.push(redactText(error.message));
+        failures.push('Capture or runtime failed. Check browser, permissions and approved origins.');
         forcedStatus = 'blocked_by_local_runtime';
         forcedExit = EXIT.runtimeFailure;
       }
     }
 
     if (forcedStatus !== 'blocked_by_local_runtime') {
-      browser = await chromium.launch({ headless: !options.headed });
+      if (!chrome) throw new Error('Supported system browser missing');
+      browserHome = await mkdtemp(path.join(tmpdir(), 'clone-private-'));
+      browser = await chromium.launch({
+        headless: !options.headed, chromiumSandbox: true,
+        executablePath: chrome,
+        env: { ...minimalEnv, HOME: browserHome, TMPDIR: browserHome },
+        args: ['--disable-quic', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--host-resolver-rules=MAP * ~NOTFOUND']
+      });
       if (!options.cloneOnly) {
         const priorTargetAudit = await readPriorAudit(config, 'target');
         captures.target = await captureStates({ browser, side: 'target', config, outputDirectory: config.paths.output, updateBaseline: options.updateBaseline });
@@ -179,12 +189,12 @@ export async function run(argv = process.argv.slice(2)) {
     if (!options.targetOnly && captures.clone) comparisons.push(...await compareCapturedStates(config, config.paths.output, captures.target, captures.clone));
     else skipped.push('visual comparison: target-only mode');
   } catch (error) {
-    failures.push(redactText(error.message));
+    failures.push(error.message === 'Supported system browser missing' ? error.message : 'Capture or runtime failed. Check browser, permissions and approved origins.');
     forcedExit ??= /browserType\.launch|Executable doesn't exist/u.test(error.message) ? EXIT.invalid : EXIT.captureFailure;
     forcedStatus ??= 'failed_with_residuals';
   } finally {
-    if (browser) await browser.close().catch((error) => failures.push(`Browser cleanup failed: ${error.message}`));
-    if (runtime) await runtime.stop().catch((error) => failures.push(`Runtime cleanup failed: ${error.message}`));
+    if (browser) await browser.close().catch(() => failures.push('Browser cleanup failed'));
+    if (browserHome) await rm(browserHome, {recursive:true, force:true}).catch(() => failures.push('Private profile cleanup failed'));
   }
 
   audit.target ??= emptyAudit('target');

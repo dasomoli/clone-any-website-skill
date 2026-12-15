@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { endpoint, safeFile, outputPath } from './safety.mjs';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
@@ -52,7 +53,7 @@ function applyDefaults(config) {
   config.network.fail_on_request_failure ??= true;
   config.network.fail_on_http_status ??= [404, 500, 501, 502, 503];
   config.network.forbid_target_origin_in_clone_runtime ??= true;
-  config.network.target_capture_origin_policy ??= 'report_only';
+  config.network.target_capture_origin_policy ??= 'strict';
   config.network.allowed_target_origins ??= [new URL(config.target.url).origin];
   config.approximations ??= [];
   for (const viewport of config.viewports) {
@@ -65,7 +66,8 @@ function applyDefaults(config) {
 
 function semanticValidation(config) {
   const target = assertHttpUrl(config.target.url, 'target.url');
-  assertHttpUrl(config.clone.url, 'clone.url');
+  endpoint(config.clone.url, true);
+  endpoint(config.target.url);
   const viewportNames = new Set();
   for (const viewport of config.viewports) {
     if (viewportNames.has(viewport.name)) throw new ConfigError(`Duplicate viewport name: ${viewport.name}`);
@@ -80,7 +82,7 @@ function semanticValidation(config) {
     }
   }
   config.network.allowed_target_origins = config.network.allowed_target_origins.map((value, index) =>
-    assertHttpUrl(value, `network.allowed_target_origins[${index}]`).origin,
+    endpoint(value).origin,
   );
   if (!config.network.allowed_target_origins.includes(target.origin)) {
     throw new ConfigError('network.allowed_target_origins must include target.url origin');
@@ -101,8 +103,10 @@ export async function validateConfigObject(input) {
   return config;
 }
 
-export async function loadConfig(configFile, outputOverride) {
-  const absoluteConfigPath = path.resolve(configFile);
+export async function loadConfig(configFile, options = {}) {
+  const root = await realpath(process.cwd());
+  const absoluteConfigPath = await safeFile(root, configFile);
+  if ((await stat(absoluteConfigPath)).size > 262144) throw new ConfigError('Configuration too large');
   let source;
   try {
     source = await readFile(absoluteConfigPath, 'utf8');
@@ -111,7 +115,7 @@ export async function loadConfig(configFile, outputOverride) {
   }
   let input;
   try {
-    input = YAML.parse(source);
+    input = YAML.parse(source, { maxAliasCount: 0, prettyErrors: false });
   } catch (error) {
     throw new ConfigError(`Invalid YAML in ${absoluteConfigPath}: ${error.message}`);
   }
@@ -119,14 +123,13 @@ export async function loadConfig(configFile, outputOverride) {
     throw new ConfigError('Configuration root must be a mapping');
   }
   const config = await validateConfigObject(input);
-  const configDirectory = path.dirname(absoluteConfigPath);
-  config.paths = {
-    config: absoluteConfigPath,
-    output: outputOverride ? path.resolve(outputOverride) : path.resolve(configDirectory, config.output.directory),
-    working_directory: config.clone.working_directory
-      ? path.resolve(configDirectory, config.clone.working_directory)
-      : configDirectory,
-    mask: config.comparison.mask ? path.resolve(configDirectory, config.comparison.mask) : null,
-  };
+  const origins = new Set(options.approvedOrigins ?? []);
+  if (config.network.allowed_target_origins.some(origin => !origins.has(origin)))
+    throw new ConfigError('Confirm each exact HTTPS origin separately via --allow-origin');
+  if (!options.targetOnly && options.localOrigin !== new URL(config.clone.url).origin)
+    throw new ConfigError('Confirm the exact development origin via --local-origin');
+  const mask = config.comparison.mask ? await safeFile(root, config.comparison.mask) : null;
+  if (mask && !/\.png$/i.test(mask)) throw new ConfigError('Use a PNG mask');
+  config.paths = { config: absoluteConfigPath, mask, output: await outputPath(root, config.output.directory) };
   return config;
 }

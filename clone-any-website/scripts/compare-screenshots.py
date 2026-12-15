@@ -12,6 +12,21 @@ import json
 import math
 import sys
 from pathlib import Path
+import os
+
+def checked_path(file, output=False):
+    root = Path.cwd().resolve()
+    path = Path(os.path.abspath(file))
+    if root not in path.parents or path.resolve() != path:
+        raise ValueError("Only project files without symlinks are supported")
+    if not output and not path.is_file():
+        raise ValueError("Expected a regular local image")
+    if path.exists() and (not path.is_file() or path.stat().st_nlink != 1):
+        raise ValueError("Unsafe image path")
+    if output and path.suffix.lower() != ".png":
+        raise ValueError("Heatmaps must be PNG files")
+    return path
+
 
 Image = None
 ImageChops = None
@@ -101,7 +116,7 @@ def load_pillow() -> None:
 def load_rgb(path: Path):
     if not path.is_file():
         raise ValueError(f"Image does not exist: {path}")
-    return Image.open(path).convert("RGB")
+    return Image.open(path, formats=["PNG", "JPEG"]).convert("RGB")
 
 
 def crop_image(image, crop: list[int] | None, label: str):
@@ -118,6 +133,7 @@ def crop_image(image, crop: list[int] | None, label: str):
 
 
 def main() -> int:
+    os.umask(0o077)
     args = parse_args()
     if not 0 <= args.pixel_threshold <= 255:
         raise ValueError("--pixel-threshold must be between 0 and 255")
@@ -128,6 +144,12 @@ def main() -> int:
 
     load_pillow()
 
+    args.reference = checked_path(args.reference)
+    args.candidate = checked_path(args.candidate)
+    if args.mask:
+        args.mask = checked_path(args.mask)
+    if args.output:
+        args.output = checked_path(args.output, output=True)
     reference = load_rgb(args.reference)
     candidate = load_rgb(args.candidate)
     original_reference_size = reference.size
@@ -148,7 +170,7 @@ def main() -> int:
     if args.mask:
         if not args.mask.is_file():
             raise ValueError(f"Mask does not exist: {args.mask}")
-        mask = Image.open(args.mask).convert("L")
+        mask = Image.open(args.mask, formats=["PNG"]).convert("L")
         if mask.size != reference.size:
             raise ValueError(f"Mask size {mask.size} does not match {reference.size}")
         mask = mask.point(lambda value: 255 if value > 0 else 0)

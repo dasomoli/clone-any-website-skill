@@ -14,7 +14,7 @@ SCRIPT = ROOT / "clone-any-website" / "scripts" / "compare-screenshots.py"
 
 class ComparatorTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = tempfile.TemporaryDirectory(dir=Path.cwd())
         self.directory = Path(self.temp.name)
 
     def tearDown(self):
