@@ -12,6 +12,21 @@ import itertools
 import json
 import sys
 from pathlib import Path
+import os
+
+def checked_path(file, output=False):
+    root = Path.cwd().resolve()
+    path = Path(os.path.abspath(file))
+    if root not in path.parents or path.resolve() != path:
+        raise ValueError("Only project files without symlinks are supported")
+    if not output and not path.is_file():
+        raise ValueError("Expected a regular local image")
+    if path.exists() and (not path.is_file() or path.stat().st_nlink != 1):
+        raise ValueError("Unsafe image path")
+    if output and path.suffix.lower() != ".png":
+        raise ValueError("Heatmaps must be PNG files")
+    return path
+
 
 
 def parse_args() -> argparse.Namespace:
@@ -54,7 +69,7 @@ def calculate(paths: list[Path], pixel_threshold: int) -> dict:
     for path in paths:
         if not path.is_file():
             raise ValueError(f"Image does not exist: {path}")
-        images.append(image.open(path).convert("RGB"))
+        images.append(image.open(checked_path(path), formats=["PNG", "JPEG"]).convert("RGB"))
     sizes = {item.size for item in images}
     if len(sizes) != 1:
         raise ValueError(f"Screenshot sizes differ: {sorted(sizes)}")
@@ -80,6 +95,7 @@ def calculate(paths: list[Path], pixel_threshold: int) -> dict:
 
 
 def main() -> int:
+    os.umask(0o077)
     args = parse_args()
     print(json.dumps(calculate(args.images, args.pixel_threshold), indent=2))
     return 0

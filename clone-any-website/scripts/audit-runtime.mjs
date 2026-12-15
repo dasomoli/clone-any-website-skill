@@ -1,18 +1,8 @@
+import { readResource } from './safety.mjs';
 export function redactUrl(rawUrl) {
-  try {
-    const url = new URL(rawUrl);
-    for (const key of [...url.searchParams.keys()]) url.searchParams.set(key, '[redacted]');
-    url.username = '';
-    url.password = '';
-    return url.href;
-  } catch {
-    return '[invalid-url]';
-  }
+  try { return new URL(rawUrl).origin; } catch { return '[invalid-url]'; }
 }
-
-export function redactText(value) {
-  return String(value).replace(/https?:\/\/[^\s"'<>]+/gu, (match) => redactUrl(match));
-}
+export function redactText() { return '[sensitive detail omitted]'; }
 
 export function createAudit(side, config) {
   return {
@@ -48,31 +38,27 @@ function requestRecord(request, audit, blockedByPolicy = false) {
 }
 
 export async function installOriginPolicy(context, side, config, audit) {
-  const allowed = new Set(config.network.allowed_target_origins);
-  await context.route('**/*', async (route) => {
+  const local = side === 'clone';
+  const allowed = new Set(local ? [new URL(config.clone.url).origin] : config.network.allowed_target_origins);
+  await context.routeWebSocket('**/*', socket => {
+    audit.blocked_origins.push({state:audit._state, type:'websocket'});
+    return socket.close();
+  });
+  await context.route('**/*', async route => {
     const request = route.request();
-    let origin = null;
-    let isHttp = false;
-    try {
-      const parsed = new URL(request.url());
-      origin = parsed.origin;
-      isHttp = ['http:', 'https:'].includes(parsed.protocol);
-    } catch { /* invalid URLs are handled by Chromium */ }
-    const targetStrictBlock = side === 'target'
-      && config.network.target_capture_origin_policy === 'strict'
-      && isHttp
-      && !allowed.has(origin);
-    const cloneTargetBlock = side === 'clone'
-      && config.network.forbid_target_origin_in_clone_runtime
-      && origin === audit._targetOrigin;
-    if (targetStrictBlock || cloneTargetBlock) {
-      const record = requestRecord(request, audit, true);
-      audit.blocked_origins.push(record);
-      if (cloneTargetBlock) audit.forbidden_target_requests.push(record);
-      await route.abort('blockedbyclient');
-      return;
+    const u = new URL(request.url());
+    if (allowed.has(u.origin) && !u.username && !u.password &&
+        u.protocol === (local ? 'http:' : 'https:') && ['GET','HEAD'].includes(request.method())) {
+      try {
+        const response = await readResource(u, request.method(), request.headers(), local);
+        await route.fulfill(response);
+        return;
+      } catch { /* no direct browser network fallback */ }
     }
-    await route.continue();
+    const record = requestRecord(request, audit, true);
+    audit.blocked_origins.push(record);
+    if (local && u.origin === audit._targetOrigin) audit.forbidden_target_requests.push(record);
+    await route.abort('blockedbyclient').catch(()=>{});
   });
 }
 
@@ -103,7 +89,7 @@ export function attachPageAudit(page, audit, config) {
     const record = {
       ...requestRecord(request, audit),
       status: response.status(),
-      mime: (await response.headerValue('content-type'))?.split(';')[0] ?? null,
+      mime: null,
     };
     audit.responses.push(record);
     if (response.status() >= 400) audit.http_status_failures.push(record);
@@ -122,6 +108,7 @@ export function finalizeAudit(audit) {
 
 export function auditGateFailures(audit, config) {
   const failures = [];
+  if (audit.blocked_origins.length) failures.push(`${audit.side}: blocked requests (${audit.blocked_origins.length})`);
   if (config.network.fail_on_console_error && audit.console_errors.length) failures.push(`${audit.side}: console errors (${audit.console_errors.length})`);
   if (config.network.fail_on_page_error && audit.page_errors.length) failures.push(`${audit.side}: page errors (${audit.page_errors.length})`);
   if (config.network.fail_on_request_failure && audit.request_failures.length) failures.push(`${audit.side}: request failures (${audit.request_failures.length})`);

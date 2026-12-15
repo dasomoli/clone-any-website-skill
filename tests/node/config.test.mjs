@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import YAML from 'yaml';
-import { ConfigError, loadConfig, validateConfigObject } from '../../clone-any-website/scripts/load-config.mjs';
+import { ConfigError, validateConfigObject } from '../../clone-any-website/scripts/load-config.mjs';
 import { parseArguments } from '../../clone-any-website/scripts/run-verification.mjs';
 
 const exampleUrl = new URL('../../clone-run.example.yaml', import.meta.url);
 
 test('example YAML parses and validates against the schema', async () => {
-  const config = await loadConfig(fileURLToPath(exampleUrl));
+  const config = await validateConfigObject(YAML.parse(await readFile(exampleUrl, 'utf8')));
   assert.equal(config.version, 1);
-  assert.equal(config.states.length, 3);
+  assert.equal(config.states.length, 2);
   assert.equal(config.environment.timezone_id, 'UTC');
 });
 

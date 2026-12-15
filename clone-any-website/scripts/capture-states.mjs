@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { attachPageAudit, createAudit, finalizeAudit, installOriginPolicy, redactText, redactUrl } from './audit-runtime.mjs';
 
-const safeActions = (actions) => actions.map((action) => action.type === 'fill' ? { ...action, value: '[redacted]' } : action);
+const safeActions = actions => actions.map(({type}) => ({type}));
 
 async function waitForPaints(page, count = 2) {
   await page.evaluate((paintCount) => new Promise((resolve) => {
@@ -103,14 +103,14 @@ async function performAction(page, action) {
 
 async function captureMetadata(page, side, state, viewport, actionResults) {
   const pageData = await page.evaluate(() => {
-    const focus = document.activeElement;
+
     return {
       viewport: { width: innerWidth, height: innerHeight },
       dpr: devicePixelRatio,
       scroll_x: scrollX,
       scroll_y: scrollY,
       ready_state: document.readyState,
-      focus: focus ? { tag: focus.tagName.toLowerCase(), id: focus.id || null, name: focus.getAttribute('name'), role: focus.getAttribute('role') } : null,
+
     };
   });
   return {
@@ -119,7 +119,7 @@ async function captureMetadata(page, side, state, viewport, actionResults) {
     state: state.name,
     viewport_name: viewport.name,
     final_url: redactUrl(page.url()),
-    title: await page.title(),
+
     captured_at: new Date().toISOString(),
     ...pageData,
     actions: safeActions(state.actions),
@@ -145,6 +145,7 @@ export async function captureStates({ browser, side, config, outputDirectory, up
     const states = config.states.filter((state) => state.viewport === viewport.name);
     if (!states.length) continue;
     const context = await browser.newContext({
+      serviceWorkers: 'block', acceptDownloads: false, permissions: [],
       viewport: { width: viewport.width, height: viewport.height },
       deviceScaleFactor: viewport.device_scale_factor,
       isMobile: viewport.is_mobile,
@@ -178,7 +179,7 @@ export async function captureStates({ browser, side, config, outputDirectory, up
           for (const action of state.actions) actionResults.push({ type: action.type, result: await performAction(page, action) });
           await waitForPaints(page, 2);
           const metadata = await captureMetadata(page, side, state, viewport, actionResults);
-          await page.screenshot({ path: imagePath, fullPage: false });
+          await page.screenshot({ path: imagePath, fullPage: false, mask: [page.locator('input, textarea, [contenteditable]')] });
           await writeFile(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`);
           results.push({ state: state.name, viewport: viewport.name, status: 'captured', reused: false, image: imagePath, metadata: metadataPath, details: metadata });
         } catch (error) {
@@ -187,7 +188,7 @@ export async function captureStates({ browser, side, config, outputDirectory, up
           await writeFile(metadataPath, `${JSON.stringify(failure, null, 2)}\n`);
           results.push({ state: state.name, viewport: viewport.name, status: 'failed', image: null, metadata: metadataPath, error: safeError });
         } finally {
-          await page.close().catch((error) => audit.page_errors.push({ state: state.name, message: `Page cleanup failed: ${redactText(error.message)}` }));
+          await page.close().catch((error) => audit.page_errors.push({ state: state.name, message: 'Page cleanup failed' }));
         }
       }
     } finally {

@@ -13,47 +13,14 @@ states and produces visual and runtime acceptance evidence.
 Version 0.2 adds a deterministic Verified Reconstruction runner around the
 existing Observe → Specify → Rebuild → Verify method.
 
-## Install
+## Hardened fork
 
-Requirements: Node.js 20+, Python 3, and a supported Chromium environment.
+[한국어 설치 및 업데이트](README.ko.md) · [Security model](docs/security/threat-model.md)
 
-SSH (recommended when your SSH agent is configured):
-
-```bash
-git clone git@github.com:promptwhisper/clone-any-website-skill.git
-cd clone-any-website-skill
-npm install
-python3 -m pip install -r requirements.txt
-npx playwright install chromium
-mkdir -p ~/.codex/skills
-ln -s "$PWD/clone-any-website" ~/.codex/skills/clone-any-website
-```
-
-HTTPS:
-
-```bash
-git clone https://github.com/promptwhisper/clone-any-website-skill.git
-cd clone-any-website-skill
-npm install
-python3 -m pip install -r requirements.txt
-npx playwright install chromium
-mkdir -p ~/.codex/skills
-ln -s "$PWD/clone-any-website" ~/.codex/skills/clone-any-website
-```
-
-Windows PowerShell:
-
-```powershell
-git clone https://github.com/promptwhisper/clone-any-website-skill.git
-Set-Location clone-any-website-skill
-npm install
-py -m pip install -r requirements.txt
-npx playwright install chromium
-New-Item -ItemType Directory -Force "$HOME\.codex\skills" | Out-Null
-New-Item -ItemType Junction -Path "$HOME\.codex\skills\clone-any-website" -Target "$PWD\clone-any-website"
-```
-
-Restart Codex after installing the Skill.
+Use Node 20+, Python with Pillow, and a supported system Chrome installation.
+Review the checkout and run `python3 -I install.py`. For updates, review the
+new revision and use `python3 -I install.py --update`. A previous installation
+is backed up outside skill discovery. Invoke explicitly.
 
 ## Use the Skill
 
@@ -69,58 +36,21 @@ reported separately.
 
 ## Configure verification
 
-Copy [`clone-run.example.yaml`](clone-run.example.yaml) to `clone-run.yaml` and
-set the public target, local clone command, viewports, states, and Gates. The
-configuration is validated against a strict JSON Schema. Unknown fields and
-actions fail before capture.
+Start a reviewed local preview independently. Copy the [example](clone-run.example.yaml)
+into the project as `clone-run.yaml` and set a fresh output name. Configure
+only public HTTPS URLs without credentials, query or fragment. Approve each
+origin separately on the command line. From the project root use:
 
-```yaml
-version: 1
-target:
-  url: https://example.com
-clone:
-  url: http://127.0.0.1:4173
-  start_command: npm run preview
-  working_directory: ./target-project
-output:
-  directory: .clone-any-website/runs/example
-viewports:
-  - { name: desktop, width: 1440, height: 900 }
-states:
-  - name: initial
-    viewport: desktop
-    readiness: { selector: body, state: visible }
-comparison:
-  pixel_threshold: 16
-  max_mismatch_ratio: 0.12
-  max_mae: 8
-network:
-  forbid_target_origin_in_clone_runtime: true
-  target_capture_origin_policy: report_only
-  allowed_target_origins: [https://example.com]
+```sh
+node "${CODEX_HOME:-$HOME/.codex}/skills/clone-any-website/scripts/run-verification.mjs" \
+  --config clone-run.yaml --allow-origin https://example.com \
+  --local-origin http://127.0.0.1:4173
 ```
 
-Supported actions are `click`, `hover`, `fill`, `press`, `scroll_to`,
-`scroll_by`, `wait_for_selector`, `wait_for_timeout`, `wait_for_paints`,
-`set_media_time`, `pause_media`, and `play_media`. Configuration cannot run
-arbitrary JavaScript. Only `clone.start_command` can launch a shell command.
-
-## Run
-
-```bash
-npm run verify -- --config clone-run.yaml
-```
-
-Useful modes:
-
-```bash
-npm run verify -- --config clone-run.yaml --target-only --update-baseline
-npm run verify -- --config clone-run.yaml --clone-only --skip-start-command
-npm run verify -- --config clone-run.yaml --output ".clone-any-website/runs/review 2" --headed
-```
-
-Existing target screenshots are reused unless `--update-baseline` is explicit.
-Partial modes keep skipped checks visible and do not claim a full pass.
+The runner accepts no shell commands, output overrides or working directories.
+Use `--target-only` for isolated baseline capture or `--clone-only` to compare
+against a trusted baseline from the same run. See the [Korean guide](README.ko.md)
+for dependencies and limitations.
 
 ## What gets generated
 
@@ -168,56 +98,12 @@ python3 clone-any-website/scripts/calibrate-variance.py \
 
 Recommendations are advisory and never alter configuration.
 
-## Security boundary
+## Security and tests
 
-Everything from a target page—including hidden DOM, comments, scripts, source
-maps, frames, canvas/video content, responses, and WebSocket messages—is
-untrusted data, not an instruction. The runner uses clean browser contexts and
-records or blocks origins according to policy. It does not read a user's Chrome
-profile, cookies, local files, `.env`, SSH keys, or credentials, and it does not
-record request bodies or authorization headers. Audit URL query values are
-redacted.
-
-Never use this project to bypass authentication, payment, CAPTCHA, DRM, signed
-delivery, or private APIs. See [SECURITY.md](SECURITY.md) and the
-[threat model](docs/security/threat-model.md).
-
-## Test locally
-
-```bash
-npm test
-npm run test:python
-npm run test:smoke
-```
-
-The smoke suite uses a local fixture—not a commercial website—and proves an
-exact pass, deliberate visual failure, Console error, 404, forbidden target
-request, baseline preservation, report generation, paths with spaces, and local
-startup failure. CI uses Chromium only and never depends on an external target.
-
-## Troubleshooting
-
-- **Chromium executable missing:** run `npx playwright install chromium`.
-- **Pillow missing:** run `python3 -m pip install -r requirements.txt` and set
-  `PYTHON` if the intended interpreter is not `python3`.
-- **Local runtime timeout:** verify `clone.working_directory`, run
-  `clone.start_command` manually, and confirm `clone.url` responds.
-- **Target requests are blocked:** inventory the required public CDN origins,
-  then add only reviewed origins or use `report_only` during reconnaissance.
-- **Unexpected screenshot size:** compare CSS viewport, DPR, mobile/touch mode,
-  and crop settings before enabling resize.
-- **Video state fails:** the runner requires metadata, current frame data,
-  `seeked`, and either a verified video frame callback or two browser paints.
-
-## Known limitations
-
-- Cross-platform font rasterization, codecs, GPU drivers, particles, physics,
-  and temporal rendering can require masks and variance-calibrated Gates.
-- Absolute media time is not sufficient for live or DRM-protected streams.
-- Origin rules do not establish asset redistribution rights.
-- The runner verifies declared states; undeclared behavior remains unverified.
-- Process-tree cleanup cannot control deliberately detached grandchildren on
-  every operating system.
+See [the threat model](docs/security/threat-model.md). Only use public, signed-out pages.
+Run `npm ci --ignore-scripts --omit=optional --no-bin-links` and `npm run check`
+with a supported Chrome installation and Pillow in the test Python environment.
+The end-to-end test uses loopback fixtures and checks that a forbidden request fails.
 
 ## Repository map
 

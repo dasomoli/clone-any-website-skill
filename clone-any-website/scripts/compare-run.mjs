@@ -1,3 +1,4 @@
+import { minimalEnv, python } from './safety.mjs';
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -7,13 +8,13 @@ const scriptPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'comp
 
 function runProcess(command, args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, ['-I', '-B', ...args], { env: minimalEnv, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => { stdout += chunk; });
     child.stderr.on('data', (chunk) => { stderr += chunk; });
     child.once('error', reject);
-    child.once('exit', (code) => resolve({ code, stdout, stderr }));
+    child.once('close', (code) => resolve({ code, stdout, stderr }));
   });
 }
 
@@ -41,12 +42,14 @@ export async function compareCapturedStates(config, outputDirectory, targetCaptu
     if (config.comparison.reference_crop) args.push('--reference-crop', ...config.comparison.reference_crop.map(String));
     if (config.comparison.candidate_crop) args.push('--candidate-crop', ...config.comparison.candidate_crop.map(String));
     if (config.comparison.resize_reference_to_candidate) args.push('--resize-reference-to-candidate');
-    const execution = await runProcess(process.env.PYTHON ?? 'python3', args);
+    if (!python) throw Error('Install a supported Python runtime with Pillow');
+    const execution = await runProcess(python, args);
     if (![0, 1].includes(execution.code)) {
-      results.push({ state: state.name, viewport: state.viewport, status: 'failed', passed: false, reason: execution.stderr.trim() || `Comparator exited ${execution.code}` });
+      results.push({ state: state.name, viewport: state.viewport, status: 'failed', passed: false, reason: 'Local comparison failed' });
       continue;
     }
     const metrics = JSON.parse(execution.stdout);
+    delete metrics.mask;
     metrics.reference = path.relative(outputDirectory, target.image).split(path.sep).join('/');
     metrics.candidate = path.relative(outputDirectory, clone.image).split(path.sep).join('/');
     metrics.heatmap = config.comparison.write_heatmap ? path.relative(outputDirectory, heatmap).split(path.sep).join('/') : null;
@@ -61,7 +64,7 @@ export async function compareCapturedStates(config, outputDirectory, targetCaptu
       heatmap: config.comparison.write_heatmap ? heatmap : null,
       metrics_path: metricsPath,
       metrics,
-      actions: state.actions.map((action) => action.type === 'fill' ? { ...action, value: '[redacted]' } : action),
+      actions: state.actions.map(({type}) => ({type})),
       approximation: state.approximation ?? null,
       target_metadata: target.details,
       clone_metadata: clone.details,
